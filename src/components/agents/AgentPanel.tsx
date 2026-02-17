@@ -1,6 +1,8 @@
-import { ArrowLeft, Play } from "lucide-react";
+import { ArrowLeft, Play, Square } from "lucide-react";
 import type { Agent } from "../../types/agent";
-import { useAgentStore } from "../../stores/agent-store";
+import { useClaudeExecution } from "../../hooks/useClaudeExecution";
+import { useTerminalStore } from "../../stores/terminal-store";
+import { cn } from "../../lib/utils";
 
 interface AgentPanelProps {
   agent: Agent;
@@ -8,17 +10,13 @@ interface AgentPanelProps {
 }
 
 export default function AgentPanel({ agent, onBack }: AgentPanelProps) {
-  const { isRunning, output, appendOutput, setRunning } = useAgentStore();
+  const { execute, isRunning } = useClaudeExecution();
+  const lines = useTerminalStore((s) => s.lines);
+  const terminalVisible = useTerminalStore((s) => s.isVisible);
+  const setTerminalVisible = useTerminalStore((s) => s.setVisible);
 
   const handleRunCommand = (commandId: string) => {
-    setRunning(true);
-    appendOutput(`> @${agent.id} *${commandId}`);
-    appendOutput(`Executando comando... (integracao com Claude Code)`);
-    // TODO: Integrar com Tauri command real
-    setTimeout(() => {
-      appendOutput(`Comando ${commandId} finalizado.`);
-      setRunning(false);
-    }, 2000);
+    execute(agent.id, commandId);
   };
 
   return (
@@ -31,69 +29,99 @@ export default function AgentPanel({ agent, onBack }: AgentPanelProps) {
         >
           <ArrowLeft size={20} />
         </button>
+        <div
+          className="w-12 h-12 rounded-xl flex items-center justify-center"
+          style={{ backgroundColor: `${agent.color}20` }}
+        >
+          <span className="text-2xl font-bold" style={{ color: agent.color }}>
+            {agent.name[0]}
+          </span>
+        </div>
         <div>
-          <h2 className="text-2xl font-bold" style={{ color: agent.color }}>
-            {agent.name} ({agent.title})
-          </h2>
-          <p className="text-slate-400 text-sm">{agent.description}</p>
+          <h2 className="text-2xl font-bold">{agent.name}</h2>
+          <p className="text-sm" style={{ color: agent.color }}>
+            {agent.title}
+          </p>
+        </div>
+        {isRunning && (
+          <div className="ml-auto flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="text-xs text-amber-400 font-medium">Executando...</span>
+          </div>
+        )}
+      </div>
+
+      {/* Descricao */}
+      <div className="card mb-6">
+        <p className="text-sm text-slate-400">{agent.description}</p>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="text-xs text-slate-600">Prefixo CLI:</span>
+          <code className="text-xs bg-surface px-2 py-0.5 rounded text-brand-400">
+            @{agent.id}
+          </code>
         </div>
       </div>
 
       {/* Comandos */}
       <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-4">Comandos Disponiveis</h3>
-        <div className="grid grid-cols-2 gap-3">
+        <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">
+          Comandos Disponiveis
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {agent.commands.map((cmd) => (
             <button
               key={cmd.id}
               onClick={() => handleRunCommand(cmd.id)}
               disabled={isRunning}
-              className="card text-left flex items-start gap-3 hover:border-opacity-50 disabled:opacity-50"
-              style={{ borderColor: `${agent.color}33` }}
+              className={cn(
+                "card text-left flex items-start gap-3 transition-all",
+                isRunning
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:border-opacity-50 hover:shadow-lg"
+              )}
+              style={{ borderColor: `${agent.color}22` }}
             >
-              <Play
-                size={18}
-                className="mt-0.5 flex-shrink-0"
-                style={{ color: agent.color }}
-              />
+              <div
+                className="mt-0.5 w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: `${agent.color}15` }}
+              >
+                {isRunning ? (
+                  <Square size={14} style={{ color: agent.color }} />
+                ) : (
+                  <Play size={14} style={{ color: agent.color }} />
+                )}
+              </div>
               <div>
-                <div className="font-medium">{cmd.label}</div>
-                <div className="text-xs text-slate-500 mt-1">
+                <div className="font-medium text-sm">{cmd.label}</div>
+                <div className="text-xs text-slate-500 mt-0.5">
                   {cmd.description}
                 </div>
+                <code className="text-[10px] text-slate-600 mt-1 block">
+                  *{cmd.id}
+                </code>
               </div>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Output */}
-      <div>
-        <h3 className="text-lg font-semibold mb-4">Terminal</h3>
-        <div className="bg-black/50 rounded-xl border border-slate-800 p-4 font-mono text-sm min-h-[200px] max-h-[400px] overflow-y-auto">
-          {output.length === 0 ? (
-            <span className="text-slate-600">
-              Clique em um comando para executar...
-            </span>
-          ) : (
-            output.map((line, i) => (
-              <div
-                key={i}
-                className={
-                  line.startsWith(">")
-                    ? "text-brand-400"
-                    : "text-slate-300"
-                }
-              >
-                {line}
-              </div>
-            ))
-          )}
-          {isRunning && (
-            <div className="text-amber-400 animate-pulse">Executando...</div>
-          )}
-        </div>
-      </div>
+      {/* Quick Terminal Preview */}
+      {!terminalVisible && lines.length > 0 && (
+        <button
+          onClick={() => setTerminalVisible(true)}
+          className="w-full card bg-black/30 text-left"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-slate-500">Ultimo output</span>
+            <span className="text-xs text-brand-400">Ver terminal</span>
+          </div>
+          <div className="font-mono text-xs text-slate-400 line-clamp-3">
+            {lines.slice(-3).map((line) => (
+              <div key={line.id}>{line.text}</div>
+            ))}
+          </div>
+        </button>
+      )}
     </div>
   );
 }
