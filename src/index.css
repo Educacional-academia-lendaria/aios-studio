@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-slate-700;
+  }
+  body {
+    @apply bg-surface text-slate-100 antialiased;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  .sidebar-item {
+    @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium
+           text-slate-400 hover:text-white hover:bg-surface-light
+           transition-colors cursor-pointer;
+  }
+  .sidebar-item.active {
+    @apply text-white bg-brand-600/20 text-brand-400;
+  }
+  .card {
+    @apply bg-surface-light rounded-xl border border-slate-700/50 p-4
+           hover:border-slate-600 transition-colors;
+  }
+  .btn-primary {
+    @apply px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white
+           rounded-lg font-medium text-sm transition-colors;
+  }
+  .btn-secondary {
+    @apply px-4 py-2 bg-surface-lighter hover:bg-slate-600 text-white
+           rounded-lg font-medium text-sm transition-colors;
+  }
+}
